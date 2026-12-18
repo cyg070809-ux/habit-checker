@@ -73,13 +73,14 @@
       <form method="dialog"><button class="close">닫기</button></form>
     </dialog>
 
-    <!-- 백업 버튼: 5단계에서 동작을 붙입니다 -->
+    <!-- 백업 버튼. 가져오기는 숨겨 둔 파일 선택 칸(#import-file)을 대신 눌러 줌 -->
     <section class="backup">
       <button id="export">기록 내보내기</button>
       <button id="import">기록 가져오기</button>
+      <!-- accept를 안 쓴 이유: 아이폰에서 .json 파일이 회색으로 막혀 못 고르는 경우가 있음. 내용은 app.js가 검사 -->
+      <input type="file" id="import-file" hidden>
     </section>
-    <!-- 5단계에서 app.js가 실제 값으로 바꿉니다 -->
-    <p id="last-backup" class="hint">마지막 백업: 아직 없음</p>
+    <p id="last-backup" class="hint"></p>
   </main>
   <script src="./app.js"></script>
 </body>

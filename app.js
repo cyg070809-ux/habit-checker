@@ -9,6 +9,9 @@ function dateKey(d) {
 }
 
 const BROKEN_KEY = 'habit-checker-broken';
+const LAST_BACKUP_KEY = 'habit-checker-last-backup';         // 마지막으로 내보낸 날짜 "YYYY-MM-DD"
+const BEFORE_IMPORT_KEY = 'habit-checker-before-import';     // 가져오기 직전 기록 (실수로 덮어썼을 때 대비)
+const HABITS = ['walk', 'read', 'study'];
 
 function loadData() {
   const raw = localStorage.getItem(STORAGE_KEY);
@@ -81,6 +84,25 @@ function calendarHTML(data, today, year, month) {
   return cells.join('');
 }
 
+// "마지막 백업: 3일 전" 문구. last는 "YYYY-MM-DD" 또는 null
+function lastBackupText(last, today) {
+  if (!last) return '마지막 백업: 아직 없음';
+  const days = Math.round((keyToDate(dateKey(today)) - keyToDate(last)) / 86400000);
+  return `마지막 백업: ${days === 0 ? '오늘' : `${days}일 전`}`;
+}
+
+// 가져온 백업 파일 내용 검사. 문제가 있으면 이유(문자열), 괜찮으면 null
+function backupError(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return '기록 형식이 아닙니다.';
+  for (const [key, done] of Object.entries(data)) {
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(key) && dateKey(keyToDate(key)) === key;   // 2026-02-31 같은 날짜 거름
+    if (!validDate) return `날짜가 올바르지 않습니다: ${key}`;
+    const validList = Array.isArray(done) && done.every(h => HABITS.includes(h)) && new Set(done).size === done.length;
+    if (!validList) return `${key}의 습관 목록이 올바르지 않습니다.`;
+  }
+  return null;
+}
+
 // 화면을 저장된 기록에 맞게 다시 그림
 function render() {
   const today = new Date();
@@ -102,6 +124,9 @@ function render() {
   document.getElementById('month').textContent = `${view.getFullYear()}년 ${view.getMonth() + 1}월`;
   document.getElementById('days').innerHTML = calendarHTML(data, today, view.getFullYear(), view.getMonth());
   document.getElementById('next-month').disabled = monthOffset >= 0;   // 이번 달보다 미래로는 못 감
+
+  document.getElementById('last-backup').textContent =
+    lastBackupText(localStorage.getItem(LAST_BACKUP_KEY), today);
 
   // 수정 창이 열려 있으면 그 날짜의 체크 상태도 갱신
   const dialogDone = data[selectedDate] || [];
@@ -148,6 +173,66 @@ dialog.querySelectorAll('.habit').forEach(btn => {
     toggleHabit(selectedDate, btn.dataset.habit);
     render();
   });
+});
+
+// 내보내기: 파일 공유가 되면 공유 시트(아이폰: "파일에 저장"), 안 되면 일반 다운로드
+document.getElementById('export').addEventListener('click', async () => {
+  const today = dateKey(new Date());
+  const file = new File([JSON.stringify(loadData(), null, 2)], `habit-backup-${today}.json`,
+    { type: 'application/json' });
+
+  let shared = false;
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      shared = true;
+    } catch (e) {
+      if (e.name === 'AbortError') return;   // 사용자가 공유 시트를 닫음: 백업 안 한 것으로 봄
+      // 그 밖의 공유 실패는 아래 다운로드로 넘어감
+    }
+  }
+  if (!shared) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  localStorage.setItem(LAST_BACKUP_KEY, today);
+  render();
+});
+
+// 가져오기: 파일 고르기 -> 형식 검사 -> 확인 -> 지금 기록을 따로 보관한 뒤 교체
+const importFile = document.getElementById('import-file');
+document.getElementById('import').addEventListener('click', () => importFile.click());
+
+importFile.addEventListener('change', async () => {
+  const file = importFile.files[0];
+  importFile.value = '';   // 같은 파일을 다시 골라도 change가 일어나게
+  if (!file) return;
+
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    alert('백업 파일을 읽을 수 없습니다. 내보내기로 만든 .json 파일인지 확인해 주세요.');
+    return;
+  }
+  const error = backupError(data);
+  if (error) {
+    alert(`가져올 수 없는 파일입니다.\n${error}`);
+    return;
+  }
+  const days = Object.keys(data).length;
+  if (!confirm(`${days}일치 기록으로 바꿀까요?\n지금 화면의 기록은 이 파일 내용으로 바뀝니다.`)) return;
+
+  const current = localStorage.getItem(STORAGE_KEY);
+  if (current !== null) localStorage.setItem(BEFORE_IMPORT_KEY, current);
+  saveData(data);
+  monthOffset = 0;
+  render();
+  alert('가져오기를 마쳤습니다.');
 });
 
 // 앱을 켜 둔 채 자정이 지나도, 다시 볼 때 오늘 날짜와 이번 달로 갱신
