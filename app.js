@@ -39,15 +39,35 @@ function toggleHabit(date, habit) {
   saveData(data);
 }
 
+// 연속 달성 일수: 오늘부터 하루씩 거꾸로 세다가 빠진 날에서 멈춤.
+// 오늘 아직 안 했으면 어제부터 셈 (아침에 0일로 보이지 않게)
+function getStreak(data, habit, today) {
+  const day = new Date(today);
+  const doneOn = d => (data[dateKey(d)] || []).includes(habit);
+  if (!doneOn(day)) day.setDate(day.getDate() - 1);
+  let count = 0;
+  while (doneOn(day)) {
+    count++;
+    day.setDate(day.getDate() - 1);
+  }
+  return count;
+}
+
 // 화면을 저장된 기록에 맞게 다시 그림
 function render() {
   const today = new Date();
   document.getElementById('today').textContent =
     today.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
 
-  const done = loadData()[dateKey(today)] || [];
+  const data = loadData();
+  const done = data[dateKey(today)] || [];
   document.querySelectorAll('.habit').forEach(btn => {
-    btn.setAttribute('aria-pressed', done.includes(btn.dataset.habit));
+    const habit = btn.dataset.habit;
+    btn.setAttribute('aria-pressed', done.includes(habit));
+    const streak = getStreak(data, habit, today);
+    const streakEl = btn.querySelector('.streak');
+    streakEl.textContent = `🔥 ${streak}일`;
+    streakEl.classList.toggle('zero', streak === 0);
   });
 }
 
