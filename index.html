@@ -43,7 +43,11 @@
 
     <!-- 이번 달 달력: 날짜 칸(#days)은 app.js가 채웁니다. 오늘까지의 날짜를 누르면 아래 창이 열림 -->
     <section class="calendar">
-      <h2 id="month"></h2>
+      <div class="cal-head">
+        <button id="prev-month" aria-label="지난달">◀</button>
+        <h2 id="month"></h2>
+        <button id="next-month" aria-label="다음 달">▶</button>
+      </div>
       <div class="grid">
         <span class="weekday">일</span><span class="weekday">월</span><span class="weekday">화</span>
         <span class="weekday">수</span><span class="weekday">목</span><span class="weekday">금</span>

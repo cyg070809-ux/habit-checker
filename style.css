@@ -70,6 +70,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 #days { margin-top: 6px; }
+
+/* 달력 제목 줄: ◀ 2026년 12월 ▶ */
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.cal-head h2 { margin: 0; }
+.cal-head button {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: #f3eee9;
+  font-size: 16px;
+}
+.cal-head button:disabled { opacity: 0.3; cursor: default; }
 .weekday { text-align: center; font-size: 12px; color: var(--muted); }
 
 .day {

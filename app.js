@@ -61,10 +61,8 @@ function keyToDate(key) {
   return new Date(y, m - 1, d);
 }
 
-// 이번 달 달력 칸 HTML. 칸 색은 그날 한 개수(data-count), 미래 날짜는 누를 수 없음(disabled)
-function calendarHTML(data, today) {
-  const year = today.getFullYear();
-  const month = today.getMonth();
+// 달력 칸 HTML (month는 0=1월). 칸 색은 그날 한 개수(data-count), 미래 날짜는 누를 수 없음(disabled)
+function calendarHTML(data, today, year, month) {
   const todayKey = dateKey(today);
   const cells = [];
   for (let i = 0; i < new Date(year, month, 1).getDay(); i++) cells.push('<span></span>');   // 1일 앞 빈칸
@@ -99,8 +97,11 @@ function render() {
     streakEl.classList.toggle('zero', streak === 0);
   });
 
-  document.getElementById('month').textContent = `${today.getFullYear()}년 ${today.getMonth() + 1}월`;
-  document.getElementById('days').innerHTML = calendarHTML(data, today);
+  // 보고 있는 달 = 이번 달 + monthOffset (Date가 0월 이하를 알아서 작년으로 넘겨 줌)
+  const view = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
+  document.getElementById('month').textContent = `${view.getFullYear()}년 ${view.getMonth() + 1}월`;
+  document.getElementById('days').innerHTML = calendarHTML(data, today, view.getFullYear(), view.getMonth());
+  document.getElementById('next-month').disabled = monthOffset >= 0;   // 이번 달보다 미래로는 못 감
 
   // 수정 창이 열려 있으면 그 날짜의 체크 상태도 갱신
   const dialogDone = data[selectedDate] || [];
@@ -115,6 +116,17 @@ document.querySelectorAll('main > .habits .habit').forEach(btn => {
     toggleHabit(dateKey(new Date()), btn.dataset.habit);
     render();
   });
+});
+
+// 달력 ◀ ▶: 0이면 이번 달, -1이면 지난달. 앱을 열 때마다 0부터 시작
+let monthOffset = 0;
+document.getElementById('prev-month').addEventListener('click', () => {
+  monthOffset--;
+  render();
+});
+document.getElementById('next-month').addEventListener('click', () => {
+  if (monthOffset < 0) monthOffset++;
+  render();
 });
 
 // 달력 날짜를 누르면 그날 수정 창 열기
@@ -138,9 +150,12 @@ dialog.querySelectorAll('.habit').forEach(btn => {
   });
 });
 
-// 앱을 켜 둔 채 자정이 지나도, 다시 볼 때 오늘 날짜로 갱신
+// 앱을 켜 둔 채 자정이 지나도, 다시 볼 때 오늘 날짜와 이번 달로 갱신
+// (아이폰 홈 화면 앱은 닫아도 백그라운드에 남아 있다가 이 이벤트로 돌아옴)
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') render();
+  if (document.visibilityState !== 'visible') return;
+  monthOffset = 0;
+  render();
 });
 
 // 브라우저가 저장 공간을 함부로 지우지 않도록 요청 (지원할 때만, 거절돼도 앱은 정상 동작)
