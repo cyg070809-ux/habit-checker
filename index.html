@@ -41,23 +41,33 @@
       </button>
     </section>
 
-    <!-- 이번 달 달력: 4단계에서 app.js가 날짜 칸을 채웁니다. 지금은 모양 확인용 예시 한 줄 -->
+    <!-- 이번 달 달력: 날짜 칸(#days)은 app.js가 채웁니다. 오늘까지의 날짜를 누르면 아래 창이 열림 -->
     <section class="calendar">
-      <h2 id="month">2026년 12월</h2>
+      <h2 id="month"></h2>
       <div class="grid">
         <span class="weekday">일</span><span class="weekday">월</span><span class="weekday">화</span>
         <span class="weekday">수</span><span class="weekday">목</span><span class="weekday">금</span>
         <span class="weekday">토</span>
-
-        <span></span>
-        <span></span>
-        <button class="day" data-count="0">1<small>0</small></button>
-        <button class="day" data-count="1">2<small>1</small></button>
-        <button class="day" data-count="2">3<small>2</small></button>
-        <button class="day today" data-count="3">4<small>3</small></button>
-        <button class="day" disabled>5</button>
       </div>
+      <div id="days" class="grid"></div>
     </section>
+
+    <!-- 지난 날짜 수정 창 -->
+    <dialog id="day-dialog">
+      <h2 id="dialog-title"></h2>
+      <div class="habits">
+        <button class="habit" data-habit="walk" aria-pressed="false">
+          <span class="emoji">🚶</span><span class="name">걷기</span>
+        </button>
+        <button class="habit" data-habit="read" aria-pressed="false">
+          <span class="emoji">📖</span><span class="name">독서</span>
+        </button>
+        <button class="habit" data-habit="study" aria-pressed="false">
+          <span class="emoji">✏️</span><span class="name">예습</span>
+        </button>
+      </div>
+      <form method="dialog"><button class="close">닫기</button></form>
+    </dialog>
 
     <!-- 백업 버튼: 5단계에서 동작을 붙입니다 -->
     <section class="backup">

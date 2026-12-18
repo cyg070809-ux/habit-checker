@@ -53,15 +53,44 @@ function getStreak(data, habit, today) {
   return count;
 }
 
+const DATE_LABEL = { month: 'long', day: 'numeric', weekday: 'long' };   // "12월 18일 금요일"
+
+// "2026-12-03" -> 그 날짜의 Date
+function keyToDate(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+// 이번 달 달력 칸 HTML. 칸 색은 그날 한 개수(data-count), 미래 날짜는 누를 수 없음(disabled)
+function calendarHTML(data, today) {
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const todayKey = dateKey(today);
+  const cells = [];
+  for (let i = 0; i < new Date(year, month, 1).getDay(); i++) cells.push('<span></span>');   // 1일 앞 빈칸
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  for (let d = 1; d <= lastDay; d++) {
+    const key = dateKey(new Date(year, month, d));
+    const count = (data[key] || []).length;
+    if (key > todayKey) {
+      cells.push(`<button class="day" disabled>${d}</button>`);
+    } else {
+      const todayClass = key === todayKey ? ' today' : '';
+      cells.push(`<button class="day${todayClass}" data-date="${key}" data-count="${count}"
+        aria-label="${month + 1}월 ${d}일, ${count}개 완료">${d}<small>${count}</small></button>`);
+    }
+  }
+  return cells.join('');
+}
+
 // 화면을 저장된 기록에 맞게 다시 그림
 function render() {
   const today = new Date();
-  document.getElementById('today').textContent =
-    today.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+  document.getElementById('today').textContent = today.toLocaleDateString('ko-KR', DATE_LABEL);
 
   const data = loadData();
   const done = data[dateKey(today)] || [];
-  document.querySelectorAll('.habit').forEach(btn => {
+  document.querySelectorAll('main > .habits .habit').forEach(btn => {
     const habit = btn.dataset.habit;
     btn.setAttribute('aria-pressed', done.includes(habit));
     const streak = getStreak(data, habit, today);
@@ -69,11 +98,42 @@ function render() {
     streakEl.textContent = `🔥 ${streak}일`;
     streakEl.classList.toggle('zero', streak === 0);
   });
+
+  document.getElementById('month').textContent = `${today.getFullYear()}년 ${today.getMonth() + 1}월`;
+  document.getElementById('days').innerHTML = calendarHTML(data, today);
+
+  // 수정 창이 열려 있으면 그 날짜의 체크 상태도 갱신
+  const dialogDone = data[selectedDate] || [];
+  dialog.querySelectorAll('.habit').forEach(btn => {
+    btn.setAttribute('aria-pressed', dialogDone.includes(btn.dataset.habit));
+  });
 }
 
-document.querySelectorAll('.habit').forEach(btn => {
+// 오늘 습관 버튼
+document.querySelectorAll('main > .habits .habit').forEach(btn => {
   btn.addEventListener('click', () => {
     toggleHabit(dateKey(new Date()), btn.dataset.habit);
+    render();
+  });
+});
+
+// 달력 날짜를 누르면 그날 수정 창 열기
+const dialog = document.getElementById('day-dialog');
+let selectedDate = null;   // 수정 창에서 고치는 날짜 "YYYY-MM-DD"
+
+document.getElementById('days').addEventListener('click', e => {
+  const btn = e.target.closest('.day');
+  if (!btn || btn.disabled) return;
+  selectedDate = btn.dataset.date;
+  document.getElementById('dialog-title').textContent =
+    keyToDate(selectedDate).toLocaleDateString('ko-KR', DATE_LABEL);
+  render();
+  dialog.showModal();
+});
+
+dialog.querySelectorAll('.habit').forEach(btn => {
+  btn.addEventListener('click', () => {
+    toggleHabit(selectedDate, btn.dataset.habit);
     render();
   });
 });
