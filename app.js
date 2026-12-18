@@ -8,8 +8,22 @@ function dateKey(d) {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+const BROKEN_KEY = 'habit-checker-broken';
+
 function loadData() {
-  return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw === null) return {};
+  try {
+    const data = JSON.parse(raw);
+    if (data && typeof data === 'object' && !Array.isArray(data)) return data;
+  } catch {}
+
+  // 깨진 기록: 원본 문자열을 먼저 따로 보관하고(예전 보관본이 있으면 덮어쓰지 않게 새 이름), 그다음 빈 기록으로 시작
+  const backupKey = localStorage.getItem(BROKEN_KEY) === null ? BROKEN_KEY : `${BROKEN_KEY}-${Date.now()}`;
+  localStorage.setItem(backupKey, raw);
+  localStorage.setItem(STORAGE_KEY, '{}');
+  alert(`저장된 기록을 읽을 수 없어 새로 시작합니다.\n원본은 "${backupKey}"에 보관했습니다.`);
+  return {};
 }
 
 function saveData(data) {
