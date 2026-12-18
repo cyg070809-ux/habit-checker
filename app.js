@@ -307,6 +307,11 @@ if (navigator.storage && navigator.storage.persist) {
   navigator.storage.persist();
 }
 
+// 서비스 워커 등록 (오프라인 실행용). https 또는 localhost에서만 동작
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
+}
+
 console.assert(dateKey(new Date(2026, 0, 5)) === '2026-01-05', 'dateKey 날짜 형식 오류');
 
 render();
