@@ -16,28 +16,29 @@
 </head>
 <body>
   <main>
-    <!-- 오늘 날짜: 3단계부터 app.js가 실제 날짜로 바꿉니다 -->
+    <!-- 오늘 날짜: app.js가 실제 날짜로 채웁니다 -->
     <header>
       <p class="label">오늘</p>
-      <h1 id="today">12월 18일 금요일</h1>
+      <h1 id="today"></h1>
     </header>
 
-    <!-- 습관 버튼 3개. aria-pressed="true"면 체크된 상태 -->
+    <!-- 습관 버튼 3개. data-habit은 저장용 이름, aria-pressed는 app.js가 체크 상태로 바꿉니다.
+         🔥 숫자는 3단계 전까지 예시 값 -->
     <section class="habits">
-      <button class="habit" aria-pressed="true">
+      <button class="habit" data-habit="walk" aria-pressed="false">
         <span class="emoji">🚶</span>
         <span class="name">걷기</span>
         <span class="streak">🔥 5일</span>
       </button>
-      <button class="habit" aria-pressed="false">
+      <button class="habit" data-habit="read" aria-pressed="false">
         <span class="emoji">📖</span>
         <span class="name">독서</span>
         <span class="streak">🔥 2일</span>
       </button>
-      <button class="habit" aria-pressed="false">
+      <button class="habit" data-habit="study" aria-pressed="false">
         <span class="emoji">✏️</span>
         <span class="name">예습</span>
-        <span class="streak">🔥 0일</span>
+        <span class="streak zero">🔥 0일</span>
       </button>
     </section>
 
@@ -67,5 +68,6 @@
     <!-- 5단계에서 app.js가 실제 값으로 바꿉니다 -->
     <p id="last-backup" class="hint">마지막 백업: 아직 없음</p>
   </main>
+  <script src="./app.js"></script>
 </body>
 </html>

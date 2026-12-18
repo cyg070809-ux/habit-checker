@@ -56,6 +56,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* 체크된 습관 */
 .habit[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .habit[aria-pressed="true"] .streak { color: #fff; }
+.habit[aria-pressed="true"] .name::after { content: " ✓"; }
+
+/* 연속 0일: 🔥를 흐리게 */
+.streak.zero { opacity: 0.4; filter: grayscale(1); }
 
 /* 달력 */
 .calendar {
