@@ -103,6 +103,39 @@ function backupError(data) {
   return null;
 }
 
+// 기록이 있는 날짜들(체크 1개 이상), 오래된 순
+function recordedDates(data) {
+  return Object.keys(data).filter(k => Array.isArray(data[k]) && data[k].length > 0).sort();
+}
+
+// "2026-12-01 ~ 2026-12-18 (15일)" 또는 "기록 없음"
+function rangeText(data) {
+  const dates = recordedDates(data);
+  return dates.length ? `${dates[0]} ~ ${dates[dates.length - 1]} (${dates.length}일)` : '기록 없음';
+}
+
+// 가져오기 확인 창 문구. 파일의 마지막 날짜가 지금 기록보다 이전이면 경고
+function importMessage(fileData, currentData) {
+  const lastOf = data => recordedDates(data).pop() || '';   // 기록 없으면 ''(가장 이른 값)
+  let msg = `이 파일 내용으로 기록을 바꿀까요?\n\n파일: ${rangeText(fileData)}\n지금: ${rangeText(currentData)}`;
+  if (lastOf(fileData) < lastOf(currentData)) msg += '\n\n⚠️ 파일이 지금 기록보다 오래됐어요.';
+  return msg;
+}
+
+// 보관본이 있을 때만 보이는 링크들. 손상본은 여러 개일 수 있음(habit-checker-broken, habit-checker-broken-숫자)
+function recoveryHTML() {
+  const links = [];
+  if (localStorage.getItem(BEFORE_IMPORT_KEY) !== null) {
+    links.push('<button data-undo="1">직전 가져오기 되돌리기</button>');
+  }
+  const brokenKeys = Object.keys(localStorage).filter(k => k.startsWith(BROKEN_KEY)).sort();
+  brokenKeys.forEach((key, i) => {
+    const number = brokenKeys.length > 1 ? ` ${i + 1}` : '';
+    links.push(`<button data-broken="${key}">손상된 기록 내보내기${number}</button>`);
+  });
+  return links.join('');
+}
+
 // 화면을 저장된 기록에 맞게 다시 그림
 function render() {
   const today = new Date();
@@ -127,6 +160,7 @@ function render() {
 
   document.getElementById('last-backup').textContent =
     lastBackupText(localStorage.getItem(LAST_BACKUP_KEY), today);
+  document.getElementById('recovery').innerHTML = recoveryHTML();
 
   // 수정 창이 열려 있으면 그 날짜의 체크 상태도 갱신
   const dialogDone = data[selectedDate] || [];
@@ -175,32 +209,58 @@ dialog.querySelectorAll('.habit').forEach(btn => {
   });
 });
 
-// 내보내기: 파일 공유가 되면 공유 시트(아이폰: "파일에 저장"), 안 되면 일반 다운로드
+// 파일 내보내기: 파일 공유가 되면 공유 시트(아이폰: "파일에 저장"), 안 되면 일반 다운로드.
+// 사용자가 공유 시트를 그냥 닫으면 false
+async function shareOrDownload(file) {
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return true;
+    } catch (e) {
+      if (e.name === 'AbortError') return false;
+      // 그 밖의 공유 실패는 아래 다운로드로 넘어감
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
+
 document.getElementById('export').addEventListener('click', async () => {
   const today = dateKey(new Date());
   const file = new File([JSON.stringify(loadData(), null, 2)], `habit-backup-${today}.json`,
     { type: 'application/json' });
-
-  let shared = false;
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      shared = true;
-    } catch (e) {
-      if (e.name === 'AbortError') return;   // 사용자가 공유 시트를 닫음: 백업 안 한 것으로 봄
-      // 그 밖의 공유 실패는 아래 다운로드로 넘어감
-    }
-  }
-  if (!shared) {
-    const url = URL.createObjectURL(file);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  if (!(await shareOrDownload(file))) return;
   localStorage.setItem(LAST_BACKUP_KEY, today);
   render();
+});
+
+// 보관본 링크: 손상된 기록 내보내기 / 직전 가져오기 되돌리기
+document.getElementById('recovery').addEventListener('click', async e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+
+  if (btn.dataset.broken) {
+    // 원본 문자열 그대로 내보냄 (JSON이 아닐 수 있어 .txt). 보관본은 지우지 않음
+    const key = btn.dataset.broken;
+    await shareOrDownload(new File([localStorage.getItem(key)], `${key}.txt`, { type: 'text/plain' }));
+    return;
+  }
+
+  const before = localStorage.getItem(BEFORE_IMPORT_KEY);
+  if (before === null) return render();   // 다른 탭에서 이미 되돌린 경우
+  let range = '';
+  try { range = `\n가져오기 전 기록: ${rangeText(JSON.parse(before))}`; } catch {}
+  if (!confirm(`가져오기 전 기록으로 되돌릴까요?${range}\n\n가져온 뒤에 체크한 내용은 사라집니다.`)) return;
+  localStorage.setItem(STORAGE_KEY, before);
+  localStorage.removeItem(BEFORE_IMPORT_KEY);   // 되돌렸으니 링크도 숨김
+  monthOffset = 0;
+  render();
+  alert('되돌렸습니다.');
 });
 
 // 가져오기: 파일 고르기 -> 형식 검사 -> 확인 -> 지금 기록을 따로 보관한 뒤 교체
@@ -224,8 +284,7 @@ importFile.addEventListener('change', async () => {
     alert(`가져올 수 없는 파일입니다.\n${error}`);
     return;
   }
-  const days = Object.keys(data).length;
-  if (!confirm(`${days}일치 기록으로 바꿀까요?\n지금 화면의 기록은 이 파일 내용으로 바뀝니다.`)) return;
+  if (!confirm(importMessage(data, loadData()))) return;
 
   const current = localStorage.getItem(STORAGE_KEY);
   if (current !== null) localStorage.setItem(BEFORE_IMPORT_KEY, current);
